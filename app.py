@@ -109,6 +109,8 @@ def process_video(
     burn_subtitles,
     keyframes_per_segment,
     original_audio_volume, # New parameter
+    thinking_level="high",
+    max_output_tokens=8192,
     progress=gr.Progress(track_tqdm=True),
     processing_state=None
 ):
@@ -157,7 +159,7 @@ def process_video(
         return "Error copying video file.", None, None, None, processing_state
 
     # Load prompts
-    if model_choice == "gpt":
+    if model_choice in ("gpt", "Gemini Helium"):
         with open("prompts/multi_image_segmented_prompt.txt", "r", encoding="utf-8") as f:
             base_caption_prompt = f.read().strip()
         base_tts_prompt = None
@@ -196,7 +198,9 @@ def process_video(
         video_duration,
         model_choice,
         style_instructions,
-        keyframes_per_segment  # Pass the new parameter
+        keyframes_per_segment,
+        thinking_level=thinking_level,
+        max_output_tokens=max_output_tokens
     )
     logging.debug(f"Raw API Responses: {json.dumps(api_responses, indent=2)}")
 
@@ -359,7 +363,7 @@ if __name__ == "__main__":
                             with gr.Row():
                                 model_choice_input = gr.Radio(
                                     label="Model Choice",
-                                    choices=["Claude", "gpt"],
+                                    choices=["Claude", "gpt", "Gemini Helium"],
                                     value="Claude"
                                 )
                                 speed_factor_input = gr.Slider(
@@ -369,6 +373,17 @@ if __name__ == "__main__":
                                     step=0.1,
                                     value=1.0
                                 )
+                            with gr.Row(visible=False) as helium_controls:
+                                helium_level = gr.Dropdown(
+                                    label="Thinking level", choices=["minimal", "low", "medium", "high", "xhigh"], value="high"
+                                )
+                                helium_tokens = gr.Number(
+                                    label="Max output tokens", minimum=1, maximum=65536, precision=0, value=8192
+                                )
+                            model_choice_input.change(
+                                fn=lambda model: gr.update(visible=model == "Gemini Helium"),
+                                inputs=model_choice_input, outputs=helium_controls
+                            )
                             style_instructions_input = gr.Textbox(
                                 label="Style Instructions",
                                 placeholder="e.g. 'Narrate like a sports commentator' or 'Use a reflective, internal monologue style'",
@@ -536,6 +551,8 @@ if __name__ == "__main__":
                 burn_subtitles_input,
                 keyframes_per_segment_input,
                 original_audio_volume_input,
+                helium_level,
+                helium_tokens,
                 processing_state
             ],
             outputs=[

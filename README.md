@@ -71,7 +71,7 @@ Before using VideoFck (by LordHaziza), ensure you have the following:
     *  **Number (recommended)**: extract a specific number of keyframes, evenly spaced in the video.
     *   Adjust `keyframes per segment` to control the number of keyframes that are given to the LLM for caption and narration generation.
 3.  **Model Settings:**
-    *   Choose between the **Claude** or **GPT** model for captions and narrations.
+    *   Choose **Claude**, **GPT** or **Gemini Helium** for captions and narrations. Helium uses GEMINI_API_KEY and accepts five thinking levels from minimal to xhigh. The defaults are high and 8,192 output tokens, including thinking.
     *   Adjust playback speed and add style instructions.
 4.  **Text-to-Speech (TTS):** Select a TTS Engine (Google Cloud TTS or ElevenLabs), a voice, and model if using ElevenLabs.
 6.  **Original Audio Volume**: Change the original audio volume if needed, this is useful if you wish to keep the original audio with a low volume along with the generated narrations.

@@ -1,6 +1,7 @@
 import logging
 import os
-from config import CLAUDE_API_KEY, OPENAI_API_KEY
+from config import CLAUDE_API_KEY, OPENAI_API_KEY, GEMINI_API_KEY
+from utils.helium import generate_narration
 import anthropic
 from openai import OpenAI
 import time
@@ -47,7 +48,9 @@ def generate_captions_and_narrations(
     video_duration,
     model_choice,
     style_instructions="",
-    keyframes_per_segment=3
+    keyframes_per_segment=3,
+    thinking_level="high",
+    max_output_tokens=8192
 ):
     """
     Generate captions and narrations using the sequence keyframe image for each segment.
@@ -155,10 +158,14 @@ def generate_captions_and_narrations(
         return script_data, api_responses
 
     # ------------------------------------------------
-    # GPT-4o MULTI-IMAGE APPROACH (Modified for base64)
+    # Multi-image narration using the same sequence images and segment format
     # ------------------------------------------------
-    if model_choice == "gpt":
-        if not openai_client:
+    if model_choice in ("gpt", "Gemini Helium"):
+        helium = model_choice == "Gemini Helium"
+        if helium and not GEMINI_API_KEY:
+            logging.error("Set GEMINI_API_KEY to use Gemini Helium.")
+            return script_data, api_responses
+        if not helium and not openai_client:
             logging.error("OpenAI API key not found. Please set OPENAI_API_KEY in your environment.")
             return script_data, api_responses
 
@@ -221,21 +228,26 @@ def generate_captions_and_narrations(
             }
         ]
 
-        # Call GPT-4o a single time with all segment data
+        # Send all segment data in one request.
         narration_response = ""
         for attempt in range(3):
             try:
-                response = openai_client.chat.completions.create(
-                    model="gpt-4o-2024-11-20",
-                    messages=messages,
-                    max_tokens=2000,
-                    temperature=0.6
-                )
-                narration_response = response.choices[0].message.content.strip()
+                if helium:
+                    narration_response = generate_narration(
+                        GEMINI_API_KEY, messages_content, thinking_level, max_output_tokens
+                    )
+                else:
+                    response = openai_client.chat.completions.create(
+                        model="gpt-4o-2024-11-20",
+                        messages=messages,
+                        max_tokens=2000,
+                        temperature=0.6
+                    )
+                    narration_response = response.choices[0].message.content.strip()
                 if narration_response:
                     break
             except Exception as e:
-                logging.error(f"Error generating narration with GPT-4o: {e}, attempt {attempt+1}/3")
+                logging.error(f"Error generating narration with {model_choice}: {e}, attempt {attempt+1}/3")
                 if attempt < 2:
                     time.sleep(2)
 
@@ -274,7 +286,7 @@ def generate_captions_and_narrations(
             "prompt": combined_prompt
         })
 
-        logging.info("Generated script data with GPT-4o and style_instructions.")
+        logging.info("Generated script data with %s and style_instructions.", model_choice)
 
     elif model_choice == "Claude":
         if not anthropic_client:
