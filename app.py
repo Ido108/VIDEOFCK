@@ -23,6 +23,7 @@ from utils.video_utils import (
     process_video_with_subtitles  # <-- We use this for the Whisper-based approach
 )
 from utils.gemini_utils import generate_captions_and_narrations
+from utils.claude import MODELS as CLAUDE_MODELS, EFFORTS as CLAUDE_EFFORTS
 from utils.tts_utils import generate_text_to_speech
 from config import verify_api_keys, ELEVENLABS_API_KEY
 
@@ -363,7 +364,7 @@ if __name__ == "__main__":
                             with gr.Row():
                                 model_choice_input = gr.Radio(
                                     label="Model Choice",
-                                    choices=["Claude", "gpt", "Gemini Helium"],
+                                    choices=["Claude", *CLAUDE_MODELS, "gpt", "Gemini Helium"],
                                     value="Claude"
                                 )
                                 speed_factor_input = gr.Slider(
@@ -373,16 +374,23 @@ if __name__ == "__main__":
                                     step=0.1,
                                     value=1.0
                                 )
-                            with gr.Row(visible=False) as helium_controls:
-                                helium_level = gr.Dropdown(
+                            with gr.Row(visible=False) as thinking_controls:
+                                thinking_level_input = gr.Dropdown(
                                     label="Thinking level", choices=["minimal", "low", "medium", "high", "xhigh"], value="high"
                                 )
-                                helium_tokens = gr.Number(
+                                output_tokens_input = gr.Number(
                                     label="Max output tokens", minimum=1, maximum=65536, precision=0, value=8192
                                 )
+                            def thinking_options(model):
+                                claude = model in CLAUDE_MODELS
+                                levels = list(CLAUDE_EFFORTS) if claude else ["minimal", "low", "medium", "high", "xhigh"]
+                                return (gr.update(visible=claude or model == "Gemini Helium"),
+                                        gr.update(choices=levels, value="medium" if claude else "high"),
+                                        gr.update(maximum=128000 if claude else 65536, value=8192))
+
                             model_choice_input.change(
-                                fn=lambda model: gr.update(visible=model == "Gemini Helium"),
-                                inputs=model_choice_input, outputs=helium_controls
+                                fn=thinking_options, inputs=model_choice_input,
+                                outputs=[thinking_controls, thinking_level_input, output_tokens_input]
                             )
                             style_instructions_input = gr.Textbox(
                                 label="Style Instructions",
@@ -551,8 +559,8 @@ if __name__ == "__main__":
                 burn_subtitles_input,
                 keyframes_per_segment_input,
                 original_audio_volume_input,
-                helium_level,
-                helium_tokens,
+                thinking_level_input,
+                output_tokens_input,
                 processing_state
             ],
             outputs=[

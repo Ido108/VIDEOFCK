@@ -2,6 +2,7 @@ import logging
 import os
 from config import CLAUDE_API_KEY, OPENAI_API_KEY, GEMINI_API_KEY
 from utils.helium import generate_narration
+from utils.claude import MODELS as CLAUDE_MODELS, generate_claude_narration
 import anthropic
 from openai import OpenAI
 import time
@@ -31,10 +32,8 @@ def extract_timestamp(filename):
 # Initialize clients
 if CLAUDE_API_KEY:
     anthropic_client = anthropic.Anthropic(api_key=CLAUDE_API_KEY)
-    anthropic_model_name = "claude-3-5-sonnet-20241022"
 else:
     anthropic_client = None
-    anthropic_model_name = None
 
 if OPENAI_API_KEY:
     openai_client = OpenAI(api_key=OPENAI_API_KEY)
@@ -288,7 +287,7 @@ def generate_captions_and_narrations(
 
         logging.info("Generated script data with %s and style_instructions.", model_choice)
 
-    elif model_choice == "Claude":
+    elif model_choice == "Claude" or model_choice in CLAUDE_MODELS:
         if not anthropic_client:
             logging.error("Claude API key not found. Please set CLAUDE_API_KEY in your environment.")
             return script_data, api_responses
@@ -363,18 +362,13 @@ def generate_captions_and_narrations(
         narration_response = ""
         for attempt in range(3):
             try:
-                response = anthropic_client.messages.create(
-                    model=anthropic_model_name,
-                    max_tokens=2000,
-                    messages=messages,
-                    temperature=0.7
-                )
-                if hasattr(response, 'content') and isinstance(response.content, list):
-                    narration_response = response.content[0].text.strip()
-                    if narration_response:
-                        break
-                else:
-                    logging.error("Unexpected response format from Claude API")
+                narration_response = generate_claude_narration(
+                    anthropic_client, model_choice, messages, thinking_level, max_output_tokens)
+                if narration_response:
+                    break
+            except ValueError as e:
+                logging.error("Invalid Claude narration: %s", e)
+                break
             except Exception as e:
                 logging.error(f"Error generating narration with Claude: {e}, attempt {attempt+1}/3")
                 if attempt < 2:
